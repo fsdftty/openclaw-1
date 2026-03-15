@@ -770,29 +770,38 @@ export async function noteStateIntegrity(
       .map((entry) => path.resolve(path.join(sessionsDir, entry.name)))
       .filter((filePath) => !referencedTranscriptPaths.has(filePath));
     if (orphanTranscriptPaths.length > 0) {
-      warnings.push(
-        `- Found ${orphanTranscriptPaths.length} orphan transcript file(s) in ${displaySessionsDir}. They are not referenced by sessions.json and can consume disk over time.`,
-      );
-      const archiveOrphans = await prompter.confirmSkipInNonInteractive({
-        message: `Archive ${orphanTranscriptPaths.length} orphan transcript file(s) in ${displaySessionsDir}?`,
-        initialValue: false,
-      });
-      if (archiveOrphans) {
-        let archived = 0;
-        const archivedAt = formatSessionArchiveTimestamp();
-        for (const orphanPath of orphanTranscriptPaths) {
-          const archivedPath = `${orphanPath}.deleted.${archivedAt}`;
-          try {
-            fs.renameSync(orphanPath, archivedPath);
-            archived += 1;
-          } catch (err) {
-            warnings.push(
-              `- Failed to archive orphan transcript ${shortenHomePath(orphanPath)}: ${String(err)}`,
+      const preserveOrphans = cfg.session?.maintenance?.preserveOrphanTranscripts === true;
+      if (preserveOrphans) {
+        warnings.push(
+          `- Found ${orphanTranscriptPaths.length} orphan transcript file(s) in ${displaySessionsDir}. Skipping archival because session.maintenance.preserveOrphanTranscripts is enabled.`,
+        );
+      } else {
+        warnings.push(
+          `- Found ${orphanTranscriptPaths.length} orphan transcript file(s) in ${displaySessionsDir}. They are not referenced by sessions.json and can consume disk over time.`,
+        );
+        const archiveOrphans = await prompter.confirmSkipInNonInteractive({
+          message: `Archive ${orphanTranscriptPaths.length} orphan transcript file(s) in ${displaySessionsDir}?`,
+          initialValue: false,
+        });
+        if (archiveOrphans) {
+          let archived = 0;
+          const archivedAt = formatSessionArchiveTimestamp();
+          for (const orphanPath of orphanTranscriptPaths) {
+            const archivedPath = `${orphanPath}.deleted.${archivedAt}`;
+            try {
+              fs.renameSync(orphanPath, archivedPath);
+              archived += 1;
+            } catch (err) {
+              warnings.push(
+                `- Failed to archive orphan transcript ${shortenHomePath(orphanPath)}: ${String(err)}`,
+              );
+            }
+          }
+          if (archived > 0) {
+            changes.push(
+              `- Archived ${archived} orphan transcript file(s) in ${displaySessionsDir}`,
             );
           }
-        }
-        if (archived > 0) {
-          changes.push(`- Archived ${archived} orphan transcript file(s) in ${displaySessionsDir}`);
         }
       }
     }

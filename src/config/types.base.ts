@@ -163,6 +163,12 @@ export type SessionMaintenanceConfig = {
    * Default: 80% of maxDiskBytes.
    */
   highWaterBytes?: number | string;
+  /**
+   * Preserve orphan transcript files (those not referenced by sessions.json).
+   * When enabled, doctor will not offer to archive orphan transcripts.
+   * Default: false.
+   */
+  preserveOrphanTranscripts?: boolean;
 };
 
 export type LoggingConfig = {
